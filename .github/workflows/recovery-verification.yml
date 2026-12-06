@@ -1,7 +1,7 @@
-name: Build Godspeed normal-generation fix
+name: Build Godspeed safe Blender import
 on:
   push:
-    branches: [recovery/normal-generation-fix]
+    branches: [recovery/blender-crash-isolation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +51,11 @@ jobs:
               }
           }
           EOF
+      - name: Ensure Android CMake is installed
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
+            sdkmanager 'cmake;3.22.1'
+          fi
       - name: Build ARM64 debug APK
         run: |
           flutter build apk --debug --target-platform android-arm64
@@ -62,6 +67,7 @@ jobs:
           p=pathlib.Path('build/app/outputs/flutter-apk/app-debug.apk')
           with zipfile.ZipFile(p) as z:
               native=z.read('lib/arm64-v8a/libassimp.so')
+              assert 'lib/arm64-v8a/libgodspeed_blend.so' in z.namelist(), 'Blender worker missing'
               original=pathlib.Path('android/app/src/main/jniLibs/arm64-v8a/libassimp.so').read_bytes()
               assert native==original, 'Native Assimp library differs'
               assert hashlib.sha256(native).hexdigest() == '6be8754b388a33489796d8a8c54fa1927af3a51e6775303c0ff8e1d07401b630'
@@ -72,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: godspeed-normal-fix-arm64-debug
+          name: godspeed-safe-import-arm64-debug
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             pubspec.lock
