@@ -80,15 +80,35 @@ shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d"
 # The --abi option is necessary because the original package also has an unrelated x86 library.
 print(adb("install","--abi","arm64-v8a","-g","-r","original.apk").stdout.decode())
 shell("am","start","-n",PACKAGE+"/.MainActivity")
-time.sleep(12)
+# Translated ARM Flutter debug startup takes longer than a native phone.
+button=None
+for attempt in range(60):
+    time.sleep(2)
+    xml=dump()
+    if "Your Assets" not in xml:
+        continue
+    try:
+        nodes=ET.fromstring(xml).iter("node")
+        for n in nodes:
+            if n.get("class")=="android.widget.Button":
+                v=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+                if len(v)==4 and v[2]>v[0] and v[3]>v[1]:
+                    button=((v[0]+v[2])//2,(v[1]+v[3])//2)
+                    break
+    except ET.ParseError:
+        pass
+    if button:break
+if not button:
+    screen("00-startup-timeout")
+    raise RuntimeError("Flutter home screen did not become ready")
 screen("01-home")
 if PACKAGE not in shell("dumpsys","activity","activities"):
     raise RuntimeError("App did not launch")
-rec=subprocess.Popen(["adb","shell","screenrecord","--bit-rate","6000000","--time-limit","100","/sdcard/godspeed-demo.mp4"])
+rec=subprocess.Popen(["adb","shell","screenrecord","--bit-rate","6000000","--time-limit","150","/sdcard/godspeed-demo.mp4"])
 try:
     time.sleep(2)
-    tap(663,1192)
-    time.sleep(3)
+    tap(*button)
+    time.sleep(5)
     screen("02-picker")
     if not find_and_tap(["Godspeed-Rocket.obj"],5):
         find_and_tap(["Show roots","Open navigation drawer","Navigate up"],4)
@@ -97,7 +117,12 @@ try:
         if not find_and_tap(["Godspeed-Rocket.obj"],10):
             screen("04-picker-failed")
             raise RuntimeError("Could not select the demo OBJ through the actual file picker")
-    time.sleep(15)
+    # Give the translated native converter time to complete.
+    for attempt in range(30):
+        time.sleep(2)
+        if "Godspeed-Rocket" in dump() or "Godspeed-Rocket.glb" in shell("run-as",PACKAGE,"ls","app_flutter",check=False):
+            break
+    time.sleep(4)
     screen("05-imported")
     xml=dump()
     print("Post import:",xml[:6000])
