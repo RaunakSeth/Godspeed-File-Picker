@@ -88,7 +88,9 @@ class _MyHomePageState extends State<MyHomePage> {
       final converted = await convertToGLB(tempPath,);
       if (converted == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conversion failed')),
+          SnackBar(content: Text(ext == '.blend'
+              ? 'Blender conversion failed. Export this model as GLB and try again.'
+              : 'Conversion failed')),
         );
         return;
       }
@@ -121,7 +123,9 @@ class _MyHomePageState extends State<MyHomePage> {
       final converted = await convertToGLB(tempPath,  );
       if (converted == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conversion failed')),
+          SnackBar(content: Text(ext == '.blend'
+              ? 'Blender conversion failed. Export this model as GLB and try again.'
+              : 'Conversion failed')),
         );
         return;
       }
