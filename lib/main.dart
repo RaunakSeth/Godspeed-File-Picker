@@ -98,8 +98,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
     final safeName = originalName.replaceAll(RegExp(r"[^\w\d\-\_\. ]"), '_');
     final dir = await getApplicationDocumentsDirectory();
-    final dest = p.join(dir.path, safeName);
+    final modelDir = await dir.createTemp('model-');
+    final dest = p.join(modelDir.path, safeName);
     final saved = await File(tempPath).copy(dest);
+    if (ext != '.glb' && ext != '.gltf') {
+      try { await Directory(p.dirname(tempPath)).delete(recursive: true); } catch (_) {}
+    }
 
     setState(() => _models.add(PickedModel(name: safeName, path: saved.path)));
     await _saveModels();
@@ -127,8 +131,12 @@ class _MyHomePageState extends State<MyHomePage> {
 
     final safeName = originalName.replaceAll(RegExp(r"[^\w\d\-\_\. ]"), '_');
     final dir = await getApplicationDocumentsDirectory();
-    final dest = p.join(dir.path, safeName);
+    final modelDir = await dir.createTemp('model-');
+    final dest = p.join(modelDir.path, safeName);
     final saved = await File(tempPath).copy(dest);
+    if (ext != '.glb' && ext != '.gltf') {
+      try { await Directory(p.dirname(tempPath)).delete(recursive: true); } catch (_) {}
+    }
 
     setState(() => _models[idx] = PickedModel(name: safeName, path: saved.path));
     await _saveModels();
