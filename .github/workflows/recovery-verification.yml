@@ -39,10 +39,15 @@ jobs:
           def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
           gradle.beforeSettings { settings ->
               settings.pluginManagement.repositories.maven { url = uri(centralMirror) }
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(centralMirror) }
           }
           gradle.beforeProject { p ->
-              p.buildscript.repositories.maven { url = uri(centralMirror) }
-              p.repositories.maven { url = uri(centralMirror) }
+              p.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+                  if (repo.url.toString().contains('repo.maven.apache.org')) repo.url = uri(centralMirror)
+              }
+              p.buildscript.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+                  if (repo.url.toString().contains('repo.maven.apache.org')) repo.url = uri(centralMirror)
+              }
           }
           EOF
       - name: Build ARM64 debug APK
