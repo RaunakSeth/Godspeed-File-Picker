@@ -24,7 +24,27 @@ jobs:
           flutter --version
           python3 tools/verify_recovery.py
           python3 tools/bootstrap_android.py
+          python3 - <<'PY'
+          import pathlib
+          lines=pathlib.Path('recovery/observed-package-versions.txt').read_text().splitlines()
+          pathlib.Path('pubspec_overrides.yaml').write_text('dependency_overrides:\n' + ''.join('  '+x.rsplit('-',1)[0]+': '+repr(x.rsplit('-',1)[1])+'\n' for x in lines))
+          PY
           flutter pub get
+      - name: Compile Dart and Flutter assets independently
+        run: flutter build bundle --debug --target-platform android-arm64
+      - name: Prefer Maven Central official mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'EOF'
+          def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(centralMirror) }
+          }
+          gradle.beforeProject { p ->
+              p.buildscript.repositories.maven { url = uri(centralMirror) }
+              p.repositories.maven { url = uri(centralMirror) }
+          }
+          EOF
       - name: Build ARM64 debug APK
         run: |
           flutter build apk --debug --target-platform android-arm64
@@ -41,9 +61,12 @@ jobs:
               print('Native Assimp SHA-256:', hashlib.sha256(native).hexdigest())
           PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: godspeed-arm64-debug
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             pubspec.lock
+            build/flutter_assets/kernel_blob.bin
+            pubspec_overrides.yaml
           retention-days: 7
