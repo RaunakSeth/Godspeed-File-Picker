@@ -13,12 +13,18 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     defaultConfig {
-        applicationId "com.example.manas3dmodelapp.normalfix"
+        applicationId "com.example.manas3dmodelapp.blendfix"
         minSdk 21
         targetSdk 35
         versionCode flutter.versionCode
         versionName flutter.versionName
         ndk { abiFilters "arm64-v8a" }
+    }
+    externalNativeBuild {
+        cmake {
+            path file("src/main/cpp/CMakeLists.txt")
+            version "3.22.1"
+        }
     }
     packagingOptions {
         jniLibs {
