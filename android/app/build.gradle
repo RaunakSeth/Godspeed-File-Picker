@@ -13,7 +13,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     defaultConfig {
-        applicationId "com.example.manas3dmodelapp"
+        applicationId "com.example.manas3dmodelapp.normalfix"
         minSdk 21
         targetSdk 35
         versionCode flutter.versionCode
