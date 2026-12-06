@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:assimp/assimp.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -15,10 +16,18 @@ Future<String?> convertToGLB(String inputPath) async {
       conversionDir.path,
       '${p.basenameWithoutExtension(inputPath)}.glb',
     );
-    final result = await compute<_ConversionInput, String?>(
-      _convertToGLBIsolate,
-      _ConversionInput(inputPath, outputPath),
-    );
+    // A native crash bypasses Dart's catch blocks. For Blender files,
+    // use a dedicated Android process so the viewer survives.
+    final String? result;
+    if (Platform.isAndroid && p.extension(inputPath).toLowerCase() == '.blend') {
+      result = await const MethodChannel('godspeed/blender_worker')
+          .invokeMethod<String>('convert', {'input': inputPath, 'output': outputPath});
+    } else {
+      result = await compute<_ConversionInput, String?>(
+        _convertToGLBIsolate,
+        _ConversionInput(inputPath, outputPath),
+      );
+    }
     if (result == null) {
       await conversionDir.delete(recursive: true);
     }
