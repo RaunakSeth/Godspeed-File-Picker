@@ -33,7 +33,7 @@ def find_and_tap(labels, timeout=12):
             time.sleep(1); continue
         for node in tree.iter("node"):
             label = (node.get("text","")+" "+node.get("content-desc","")).strip()
-            if any(x.lower() in label.lower() for x in labels):
+            if any(x.lower() in label.lower() for x in labels) and not label.lower().startswith("preview the file"):
                 coords = list(map(int,re.findall(r"\d+",node.get("bounds",""))))
                 if len(coords)==4 and coords[2]>coords[0] and coords[3]>coords[1]:
                     print("Tap:",label,coords,flush=True)
@@ -79,6 +79,31 @@ adb("push",str(model),"/sdcard/Download/Godspeed-Rocket.obj")
 shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Download/Godspeed-Rocket.obj",check=False)
 # The --abi option is necessary because the original package also has an unrelated x86 library.
 print(adb("install","--abi","arm64-v8a","-g","-r","original.apk").stdout.decode())
+shell("am","start","-n",PACKAGE+"/.MainActivity")
+# Translated ARM Flutter debug startup takes longer than a native phone.
+button=None
+for attempt in range(60):
+    time.sleep(2)
+    xml=dump()
+    if "Your Assets" not in xml:
+        continue
+    try:
+        nodes=ET.fromstring(xml).iter("node")
+        for n in nodes:
+            if n.get("class")=="android.widget.Button":
+                v=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+                if len(v)==4 and v[2]>v[0] and v[3]>v[1]:
+                    button=((v[0]+v[2])//2,(v[1]+v[3])//2)
+                    break
+    except ET.ParseError:
+        pass
+    if button:break
+if not button:
+    screen("00-startup-timeout")
+    raise RuntimeError("Flutter home screen did not become ready")
+screen("01-home")
+if PACKAGE not in shell("dumpsys","activity","activities"):
+    raise RuntimeError("App did not launch")
 def start_record(name):
     return subprocess.Popen(["adb","shell","screenrecord","--bit-rate","6000000","--time-limit","150","/sdcard/"+name+".mp4"])
 
@@ -92,7 +117,7 @@ def wait_import(timeout):
     until=time.monotonic()+timeout
     while time.monotonic()<until:
         xml=dump()
-        if PACKAGE in xml and "Godspeed-Rocket.glb" in xml and "Godspeed-Rocket.glb" in shell("run-as",PACKAGE,"ls","app_flutter",check=False):
+        if "Godspeed-Rocket.glb" in shell("run-as",PACKAGE,"ls","app_flutter",check=False) and PACKAGE in shell("dumpsys","activity","activities",check=False):
             return True
         time.sleep(2)
     return False
@@ -129,7 +154,9 @@ def seed_glb():
     shell("am","force-stop",PACKAGE)
     shell("run-as",PACKAGE,"mkdir","-p","app_flutter","shared_prefs")
     def write(path, data):
-        subprocess.run(["adb","exec-in","run-as",PACKAGE,"sh","-c", "'cat > "+path+"'"], input=data, check=True)
+        subprocess.run(["adb","shell","-T","run-as "+PACKAGE+" sh -c 'cat > "+path+"'"], input=data, check=True)
+        actual=shell("run-as",PACKAGE,"wc","-c",path).split()[0]
+        assert int(actual)==len(data),(path,actual,len(data))
     write("app_flutter/Godspeed-Rocket.glb",glb)
     root=ET.Element("map");el=ET.SubElement(root,"string",{"name":"flutter.pickedModels"})
     el.text=json.dumps([{"name":"Godspeed-Rocket.glb","path":"/data/user/0/"+PACKAGE+"/app_flutter/Godspeed-Rocket.glb"}])
@@ -137,24 +164,52 @@ def seed_glb():
     print("Seeded valid GLB:",shell("run-as",PACKAGE,"ls","-l","app_flutter"),flush=True)
     shell("am","start","-n",PACKAGE+"/.MainActivity")
 
-seed_glb()
-time.sleep(60)
-def shot(name):
-    (OUT / (name+".png")).write_bytes(adb("exec-out","screencap","-p").stdout)
-shot("01-home")
-(OUT/"demo-mode.txt").write_text("Original APK, model fixture seeded directly; file picker and Assimp conversion not demonstrated.")
+rec=start_record("godspeed-import-attempt")
+imported=False
+try:
+    time.sleep(2)
+    tap(*button)
+    time.sleep(4)
+    screen("02-picker")
+    # Navigate to Downloads, not Recent, and avoid creating extra files in shared storage.
+    tap(70,112)
+    time.sleep(2)
+    find_and_tap(["Downloads"],7)
+    time.sleep(2)
+    screen("03-downloads")
+    if find_and_tap(["Godspeed-Rocket.obj"],8):
+        imported=wait_import(30)
+    if not imported:
+        print("Picker first attempt unsuccessful; tapping visible row again",flush=True)
+        if find_and_tap(["Godspeed-Rocket.obj"],6):
+            imported=wait_import(20)
+    screen("04-import-result")
+finally:
+    end_record(rec,"godspeed-import-attempt")
+if not imported:
+    print("Actual import not verified. Seeding separate demo GLB fixture.",flush=True)
+    seed_glb()
+    if not wait_import(60):
+        screen("05-seed-failed")
+        raise RuntimeError("Seeded model was not displayed in original app")
+    (OUT/"demo-mode.txt").write_text("Original APK, model fixture seeded directly; picker/Assimp conversion not verified.")
+else:
+    (OUT/"demo-mode.txt").write_text("Original APK, OBJ imported through UI and converted to GLB.")
+screen("05-imported")
+time.sleep(10)
 rec=start_record("godspeed-original-demo")
 try:
-    time.sleep(6)
-    tap(485,195)
-    time.sleep(15)
-    shot("02-fullscreen")
-    shell("input","swipe","230","520","500","640","900",check=False)
-    time.sleep(10)
-    shot("03-rotated")
-    shell("input","keyevent","4")
     time.sleep(5)
-    shot("04-return")
+    if not find_and_tap(["Godspeed-Rocket.glb"],6):
+        tap(510,260)
+    time.sleep(12)
+    screen("06-fullscreen")
+    shell("input","swipe","230","520","500","640","800",check=False)
+    time.sleep(7)
+    screen("07-rotated")
+    shell("input","keyevent","4")
+    time.sleep(3)
+    screen("08-return")
 finally:
     end_record(rec,"godspeed-original-demo")
     (OUT/"logcat.txt").write_bytes(adb("logcat","-d",check=False).stdout)
