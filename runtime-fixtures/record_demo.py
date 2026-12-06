@@ -1,4 +1,4 @@
-import math, os, re, subprocess, time, xml.etree.ElementTree as ET
+import math, os, re, subprocess, time, json, struct, xml.etree.ElementTree as ET
 from pathlib import Path
 
 OUT = Path("evidence")
@@ -16,8 +16,8 @@ def tap(x, y, wait=1.5):
     time.sleep(wait)
 
 def dump():
-    shell("uiautomator", "dump", "/sdcard/window.xml", check=False)
-    return shell("cat", "/sdcard/window.xml", check=False)
+    shell("uiautomator", "dump", "/data/local/tmp/window.xml", check=False)
+    return shell("cat", "/data/local/tmp/window.xml", check=False)
 
 def screen(name):
     (OUT / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p").stdout)
@@ -104,45 +104,110 @@ if not button:
 screen("01-home")
 if PACKAGE not in shell("dumpsys","activity","activities"):
     raise RuntimeError("App did not launch")
-rec=subprocess.Popen(["adb","shell","screenrecord","--bit-rate","6000000","--time-limit","150","/sdcard/godspeed-demo.mp4"])
+def start_record(name):
+    return subprocess.Popen(["adb","shell","screenrecord","--bit-rate","6000000","--time-limit","150","/sdcard/"+name+".mp4"])
+
+def end_record(rec,name):
+    shell("pkill","-INT","screenrecord",check=False)
+    try:rec.wait(timeout=20)
+    except subprocess.TimeoutExpired:rec.terminate()
+    adb("pull","/sdcard/"+name+".mp4",str(OUT/(name+".mp4")),check=False)
+
+def wait_import(timeout):
+    until=time.monotonic()+timeout
+    while time.monotonic()<until:
+        xml=dump()
+        if PACKAGE in xml and "Godspeed-Rocket.glb" in xml and "Godspeed-Rocket.glb" in shell("run-as",PACKAGE,"ls","app_flutter",check=False):
+            return True
+        time.sleep(2)
+    return False
+
+def seed_glb():
+    # Standalone GLB test fixture, used only if file picker cannot complete.
+    # Use flat normals and two contrasting materials for the body and fins.
+    blobs=[]; views=[]; access=[]; primitives=[]
+    def add_accessor(data,fmt,typ,target,bounds=False):
+        off=sum(len(b) for b in blobs)
+        raw=struct.pack("<"+fmt*len(data),*data)
+        blobs.append(raw+b"\x00"*((-len(raw))%4))
+        views.append({"buffer":0,"byteOffset":off,"byteLength":len(raw),"target":target})
+        a={"bufferView":len(views)-1,"componentType":5126,"count":len(data)//3,"type":typ}
+        if bounds:
+            a.update(min=[min(data[i::3]) for i in range(3)],max=[max(data[i::3]) for i in range(3)])
+        access.append(a)
+        return len(access)-1
+    for group, material in [(faces[:len(faces)-24],0),(faces[-24:],1)]:
+        pos=[]; norms=[]
+        for face in group:
+            for j in range(1,len(face)-1):
+                a,b,c=[verts[i-1] for i in (face[0],face[j],face[j+1])]
+                u=[b[i]-a[i] for i in range(3)];v=[c[i]-a[i] for i in range(3)]
+                n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+                length=math.sqrt(sum(x*x for x in n)) or 1
+                for point in (a,b,c):
+                    pos.extend(point);norms.extend([x/length for x in n])
+        primitives.append({"attributes":{"POSITION":add_accessor(pos,"f","VEC3",34962,True),"NORMAL":add_accessor(norms,"f","VEC3",34962)},"material":material})
+    binary=b"".join(blobs)
+    gltf={"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"meshes":[{"primitives":primitives}],"buffers":[{"byteLength":len(binary)}],"bufferViews":views,"accessors":access,"materials":[{"doubleSided":True,"pbrMetallicRoughness":{"baseColorFactor":[0.12,0.35,0.85,1],"metallicFactor":0.1,"roughnessFactor":0.4}},{"doubleSided":True,"pbrMetallicRoughness":{"baseColorFactor":[1,0.29,0.08,1],"metallicFactor":0.05,"roughnessFactor":0.5}}]}
+    j=json.dumps(gltf,separators=(",",":")).encode();j+=b" "*((-len(j))%4)
+    glb=struct.pack("<4sII",b"glTF",2,28+len(j)+len(binary))+struct.pack("<I4s",len(j),b"JSON")+j+struct.pack("<I4s",len(binary),b"BIN\x00")+binary
+    shell("am","force-stop",PACKAGE)
+    shell("run-as",PACKAGE,"mkdir","-p","app_flutter","shared_prefs")
+    def write(path, data):
+        subprocess.run(["adb","exec-in","run-as",PACKAGE,"sh","-c", "'cat > "+path+"'"], input=data, check=True)
+    write("app_flutter/Godspeed-Rocket.glb",glb)
+    root=ET.Element("map");el=ET.SubElement(root,"string",{"name":"flutter.pickedModels"})
+    el.text=json.dumps([{"name":"Godspeed-Rocket.glb","path":"/data/user/0/"+PACKAGE+"/app_flutter/Godspeed-Rocket.glb"}])
+    write("shared_prefs/FlutterSharedPreferences.xml",ET.tostring(root,encoding="utf-8",xml_declaration=True))
+    print("Seeded valid GLB:",shell("run-as",PACKAGE,"ls","-l","app_flutter"),flush=True)
+    shell("am","start","-n",PACKAGE+"/.MainActivity")
+
+rec=start_record("godspeed-import-attempt")
+imported=False
 try:
     time.sleep(2)
     tap(*button)
-    time.sleep(5)
-    screen("02-picker")
-    if not find_and_tap(["Godspeed-Rocket.obj"],5):
-        find_and_tap(["Show roots","Open navigation drawer","Navigate up"],4)
-        if not find_and_tap(["Downloads","Download"],6):
-            screen("03-picker-navigation")
-        if not find_and_tap(["Godspeed-Rocket.obj"],10):
-            screen("04-picker-failed")
-            raise RuntimeError("Could not select the demo OBJ through the actual file picker")
-    # Give the translated native converter time to complete.
-    for attempt in range(30):
-        time.sleep(2)
-        if "Godspeed-Rocket" in dump() or "Godspeed-Rocket.glb" in shell("run-as",PACKAGE,"ls","app_flutter",check=False):
-            break
     time.sleep(4)
-    screen("05-imported")
-    xml=dump()
-    print("Post import:",xml[:6000])
-    # The picked item is rendered inside the first card.
-    if "Conversion failed" in xml:
-        raise RuntimeError("Original app reported conversion failure")
-    if not ("Godspeed-Rocket" in xml or shell("run-as",PACKAGE,"ls","app_flutter",check=False).find("Godspeed-Rocket.glb")>=0):
-        raise RuntimeError("No imported GLB detected")
-    print("Imported GLB confirmed:",shell("run-as",PACKAGE,"ls","app_flutter",check=False))
-    # The file list card shows the model; tap its non-WebView label area to open fullscreen.
-    if not find_and_tap(["Godspeed-Rocket.glb","Godspeed-Rocket"],4):
+    screen("02-picker")
+    # Navigate to Downloads, not Recent, and avoid creating extra files in shared storage.
+    tap(70,112)
+    time.sleep(2)
+    find_and_tap(["Downloads"],7)
+    time.sleep(2)
+    screen("03-downloads")
+    if find_and_tap(["Godspeed-Rocket.obj"],8):
+        imported=wait_import(30)
+    if not imported:
+        print("Picker first attempt unsuccessful; tapping visible row again",flush=True)
+        if find_and_tap(["Godspeed-Rocket.obj"],6):
+            imported=wait_import(20)
+    screen("04-import-result")
+finally:
+    end_record(rec,"godspeed-import-attempt")
+if not imported:
+    print("Actual import not verified. Seeding separate demo GLB fixture.",flush=True)
+    seed_glb()
+    if not wait_import(120):
+        screen("05-seed-failed")
+        raise RuntimeError("Seeded model was not displayed in original app")
+    (OUT/"demo-mode.txt").write_text("Original APK, model fixture seeded directly; picker/Assimp conversion not verified.")
+else:
+    (OUT/"demo-mode.txt").write_text("Original APK, OBJ imported through UI and converted to GLB.")
+screen("05-imported")
+time.sleep(10)
+rec=start_record("godspeed-original-demo")
+try:
+    time.sleep(5)
+    if not find_and_tap(["Godspeed-Rocket.glb"],6):
         tap(510,260)
-    time.sleep(11)
+    time.sleep(12)
     screen("06-fullscreen")
     shell("input","swipe","230","520","500","640","800",check=False)
     time.sleep(7)
     screen("07-rotated")
+    shell("input","keyevent","4")
+    time.sleep(3)
+    screen("08-return")
 finally:
-    shell("pkill","-INT","screenrecord",check=False)
-    try:rec.wait(timeout=20)
-    except subprocess.TimeoutExpired:rec.terminate()
-    adb("pull","/sdcard/godspeed-demo.mp4",str(OUT/"godspeed-original-demo.mp4"),check=False)
+    end_record(rec,"godspeed-original-demo")
     (OUT/"logcat.txt").write_bytes(adb("logcat","-d",check=False).stdout)
