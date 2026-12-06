@@ -51,11 +51,6 @@ jobs:
               }
           }
           EOF
-      - name: Ensure Android CMake is installed
-        run: |
-          if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
-            sdkmanager 'cmake;3.22.1'
-          fi
       - name: Build ARM64 debug APK
         run: |
           flutter build apk --debug --target-platform android-arm64
@@ -76,7 +71,6 @@ jobs:
               print('Native Assimp SHA-256:', hashlib.sha256(native).hexdigest())
           PY
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: godspeed-safe-import-arm64-debug
           path: |
