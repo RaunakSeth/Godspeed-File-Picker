@@ -1,7 +1,7 @@
-name: Verify recovered Android APK
+name: Build Godspeed normal-generation fix
 on:
   push:
-    branches: [recovery/build-verification]
+    branches: [recovery/normal-generation-fix]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,12 +17,11 @@ jobs:
           java-version: '17'
       - name: Install original-generation Flutter SDK
         run: |
-          git clone --depth 1 --branch 3.32.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch 3.32.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Check and bootstrap
         run: |
           flutter --version
-          python3 tools/verify_recovery.py
           python3 tools/bootstrap_android.py
           python3 - <<'PY'
           import pathlib
@@ -65,12 +64,15 @@ jobs:
               native=z.read('lib/arm64-v8a/libassimp.so')
               original=pathlib.Path('android/app/src/main/jniLibs/arm64-v8a/libassimp.so').read_bytes()
               assert native==original, 'Native Assimp library differs'
+              assert hashlib.sha256(native).hexdigest() == '6be8754b388a33489796d8a8c54fa1927af3a51e6775303c0ff8e1d07401b630'
+              engine=z.read('lib/arm64-v8a/libflutter.so')
+              assert b'109150893958777c8f2215f6cfd3e89e984e8dea' in engine, 'Engine differs from original'
               print('Native Assimp SHA-256:', hashlib.sha256(native).hexdigest())
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: godspeed-arm64-debug
+          name: godspeed-normal-fix-arm64-debug
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             pubspec.lock
