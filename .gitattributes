@@ -1,0 +1,5 @@
+# Preserve the byte-for-byte recovered Dart files (original CRLF).
+lib/**/*.dart -text
+third_party/assimp.dart/lib/**/*.dart -text
+*.so binary
+*.png binary

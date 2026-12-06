@@ -1,0 +1,126 @@
+{
+  "apk_sha256": "2ab1132f51addd4f656c99d8d23e72a2e088d244860943df95c9540c6cde6bac",
+  "assimp_base_commit": "8d960a620f51b6fe144296823117bd79bffcd715",
+  "recovered_files": {
+    "android/app/src/main/jniLibs/arm64-v8a/libassimp.so": {
+      "bytes": 10273824,
+      "sha256": "6be8754b388a33489796d8a8c54fa1927af3a51e6775303c0ff8e1d07401b630"
+    },
+    "android/app/src/main/res/mipmap-hdpi/ic_launcher.png": {
+      "bytes": 4895,
+      "sha256": "6e0b5859a950d1eb9676dbe94d14d617c0d55e331532f4e66fd04c65a660f021"
+    },
+    "android/app/src/main/res/mipmap-mdpi/ic_launcher.png": {
+      "bytes": 2840,
+      "sha256": "9d2179572a7c3e4c4089b65404f5b8c6007a3d759fde881517f4658efedf4780"
+    },
+    "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": {
+      "bytes": 7293,
+      "sha256": "424f7b31c505cbdeadca4211ffaf7525fc25f1f975e66e76c052bae2089dabd0"
+    },
+    "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": {
+      "bytes": 12511,
+      "sha256": "398acb9a66fee4f1c8105babf28b9586b89814dffe5b65038b0246b9bb166dc6"
+    },
+    "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
+      "bytes": 19203,
+      "sha256": "7cf9e014de92b1682ec34a806021bc93b576b94680870082cab33b4e187adaa9"
+    },
+    "lib/fullscreenmodel.dart": {
+      "bytes": 1058,
+      "sha256": "0dd160a3e8a5e9556a7846949a5211a65548ae3b5d644f89d91652c50d04b787"
+    },
+    "lib/main.dart": {
+      "bytes": 8055,
+      "sha256": "7e8c8e404c9c77a157495d02524c307c405267786b2918bed64a11899caa52b0"
+    },
+    "lib/utils/converter.dart": {
+      "bytes": 2050,
+      "sha256": "ff19e643f7d7ac3f4748000aa4864fefccd24dd83db0375104c832b7bdeb8f2f"
+    },
+    "third_party/assimp.dart/lib/assimp.dart": {
+      "bytes": 2360,
+      "sha256": "f8f012fa1378449790630ded3a72c52d1b475396b67c92b3b4b840bc2994f3f6"
+    },
+    "third_party/assimp.dart/lib/src/animation.dart": {
+      "bytes": 7254,
+      "sha256": "1322fd29fa4050edbedceb27e2d60d99c54c02fd40af3b900ab5b12bbca91b43"
+    },
+    "third_party/assimp.dart/lib/src/animesh.dart": {
+      "bytes": 5479,
+      "sha256": "13d42b99e84efdd04c04dcb095eb9bbe6f7303e040abdb73145d9899d898a608"
+    },
+    "third_party/assimp.dart/lib/src/assimp.dart": {
+      "bytes": 6900,
+      "sha256": "7785a0793aa844c4391d64367b0658d489f62e2fd85b7f366967e0b8cd97f461"
+    },
+    "third_party/assimp.dart/lib/src/bindings.dart": {
+      "bytes": 228701,
+      "sha256": "f84faa3a58cbf6d39351b4acd3c189b2be8b2505cc7588dd07cd5efa946b8304"
+    },
+    "third_party/assimp.dart/lib/src/camera.dart": {
+      "bytes": 6671,
+      "sha256": "706e6a649534fc2961992405905a77a3f58a8ad3c2456622457584631e13a7cf"
+    },
+    "third_party/assimp.dart/lib/src/export.dart": {
+      "bytes": 10048,
+      "sha256": "fb244fcb4c3594533e0c8d65b5c10fe4910f00a6fc0ab2d8b04026a4bf23461e"
+    },
+    "third_party/assimp.dart/lib/src/extensions.dart": {
+      "bytes": 8698,
+      "sha256": "2613554b4402946fb90136d7a490fab5b4e0fd9839ab16e0c7ea6c5ced5fae89"
+    },
+    "third_party/assimp.dart/lib/src/import.dart": {
+      "bytes": 5814,
+      "sha256": "c84cd57d1fa6260e23fa72cf2677e6ea7014f085bf7ae2e2b7d8893f2baf8e6b"
+    },
+    "third_party/assimp.dart/lib/src/libassimp.dart": {
+      "bytes": 2206,
+      "sha256": "d1079a2286d9fb9242bfafe70065b94811ae5cb9fec9b4ad9a99b6f0b821d098"
+    },
+    "third_party/assimp.dart/lib/src/light.dart": {
+      "bytes": 8569,
+      "sha256": "ebc72a7bc62096919609011286b7417afcaa6697b0c523d57544da7878c5d685"
+    },
+    "third_party/assimp.dart/lib/src/material.dart": {
+      "bytes": 9597,
+      "sha256": "73ace18a8d2f1ccd83ddb65a9e0dffdd119b1ac2b6edbb9abf68733ad388e336"
+    },
+    "third_party/assimp.dart/lib/src/meminfo.dart": {
+      "bytes": 3669,
+      "sha256": "7609f7141cbd19a4c8c702267cef19e334fed37fb78689647030ee8fa065d5e7"
+    },
+    "third_party/assimp.dart/lib/src/mesh.dart": {
+      "bytes": 16181,
+      "sha256": "3852c677ae48440532ee2d1b8f2186f1501e412fc4ae36e28c0c24e886761bca"
+    },
+    "third_party/assimp.dart/lib/src/metadata.dart": {
+      "bytes": 3882,
+      "sha256": "06db369e374c14b1e3cf3a592f5618f4c72e239f028eac9d8363e4af9bad9a4a"
+    },
+    "third_party/assimp.dart/lib/src/node.dart": {
+      "bytes": 4923,
+      "sha256": "7cb44f57aa7bea3ced4656f652fe1cd09fa72d6a2817785811543f1ac6d92744"
+    },
+    "third_party/assimp.dart/lib/src/process.dart": {
+      "bytes": 26428,
+      "sha256": "b588f3b59d2d1a6afbd119b37abef252c3f52ff292277551cb428c4edb10072f"
+    },
+    "third_party/assimp.dart/lib/src/properties.dart": {
+      "bytes": 39480,
+      "sha256": "b83ed8c9d65296131f902aa5e044d588ad68a5ba395e8da8fb8f8cf637b363d2"
+    },
+    "third_party/assimp.dart/lib/src/scene.dart": {
+      "bytes": 15005,
+      "sha256": "7aa0b09960804404ab52a1adcedc07e55456b15548dd5c1b4f126e6a5449a1c0"
+    },
+    "third_party/assimp.dart/lib/src/texture.dart": {
+      "bytes": 6006,
+      "sha256": "2eda54cd6d53c38a8dedc4a9c8afacdd2e76f12e2442a6db6a9ab3f9679e7934"
+    },
+    "third_party/assimp.dart/lib/src/type.dart": {
+      "bytes": 2160,
+      "sha256": "dc134f71361dabbd68ecd0dea19ca7924119801a2b0c642b6de2a21eb4478198"
+    }
+  }
+}
