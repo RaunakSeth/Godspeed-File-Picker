@@ -1,0 +1,38 @@
+name: Android release verification
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-34' 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.2'
+          cache: true
+      - name: Analyze and test the app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub lib test
+          flutter test --no-pub
+      - name: Build and verify the ARM64 release APK
+        run: |
+          flutter build apk --release --target-platform android-arm64 --no-pub
+          python tools/verify_release.py build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godspeed-arm64-release-unsigned
+          path: build/app/outputs/flutter-apk/app-release.apk

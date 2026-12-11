@@ -1,16 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <application
-        android:label="Godspeed Safe Import"
+        android:label="Godspeed File Picker"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
         <service android:name=".BlenderWorkerService"
                  android:process=":blend_worker"
                  android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.models"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                       android:resource="@xml/model_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -25,6 +31,38 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="model/*"/>
+                <data android:mimeType="application/x-blender"/>
+                <data android:mimeType="application/vnd.collada+xml"/>
+                <data android:mimeType="application/sla"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="model/*"/>
+                <data android:mimeType="application/x-blender"/>
+                <data android:mimeType="application/vnd.collada+xml"/>
+                <data android:mimeType="application/sla"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content" android:host="*" android:mimeType="application/octet-stream"/>
+                <data android:pathSuffix=".glb" android:pathPattern="/.*\\.glb"/>
+                <data android:pathSuffix=".gltf" android:pathPattern="/.*\\.gltf"/>
+                <data android:pathSuffix=".obj" android:pathPattern="/.*\\.obj"/>
+                <data android:pathSuffix=".fbx" android:pathPattern="/.*\\.fbx"/>
+                <data android:pathSuffix=".stl" android:pathPattern="/.*\\.stl"/>
+                <data android:pathSuffix=".ply" android:pathPattern="/.*\\.ply"/>
+                <data android:pathSuffix=".dae" android:pathPattern="/.*\\.dae"/>
+                <data android:pathSuffix=".blend" android:pathPattern="/.*\\.blend"/>
+                <data android:pathSuffix=".3ds" android:pathPattern="/.*\\.3ds"/>
             </intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2"/>

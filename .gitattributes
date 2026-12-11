@@ -3,3 +3,5 @@ lib/**/*.dart -text
 third_party/assimp.dart/lib/**/*.dart -text
 *.so binary
 *.png binary
+
+android/gradlew.bat text eol=crlf

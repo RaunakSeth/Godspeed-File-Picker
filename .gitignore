@@ -10,3 +10,8 @@ android/key.properties
 *.keystore
 .idea/
 *.iml
+android/.cxx/
+android/app/.cxx/
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+__pycache__/
+android/.kotlin/

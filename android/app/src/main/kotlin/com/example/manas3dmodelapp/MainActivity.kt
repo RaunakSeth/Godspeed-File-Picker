@@ -16,10 +16,13 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var modelFiles: ModelFiles
     private val activeConversions = mutableSetOf<BlendRequest>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        modelFiles = ModelFiles(this, flutterEngine.dartExecutor.binaryMessenger)
+        intent?.let(modelFiles::receive)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "godspeed/blender_worker")
             .setMethodCallHandler { call, result ->
                 if (call.method != "convert") {
@@ -45,11 +48,11 @@ class MainActivity : FlutterActivity() {
     ) : ServiceConnection {
         private var finished = false
         private var bound = false
-        private val timeout = Runnable { fail("TIMEOUT", "Blender conversion timed out") }
+        private val timeout = Runnable { fail("TIMEOUT", "Model conversion timed out") }
         private val responses = Messenger(Handler(Looper.getMainLooper()) { message ->
             when (message.what) {
                 2 -> finish(null, null)
-                3 -> fail("BLEND_IMPORT_FAILED", message.data.getString("error") ?: "Import failed")
+                3 -> fail("MODEL_IMPORT_FAILED", message.data.getString("error") ?: "Import failed")
                 else -> return@Handler false
             }
             true
@@ -60,9 +63,9 @@ class MainActivity : FlutterActivity() {
                 bound = bindService(Intent(this@MainActivity, BlenderWorkerService::class.java),
                     this, Context.BIND_AUTO_CREATE)
                 if (bound) handler.postDelayed(timeout, 120_000)
-                else fail("WORKER_UNAVAILABLE", "Cannot start Blender import worker")
+                else fail("WORKER_UNAVAILABLE", "Cannot start model conversion worker")
             } catch (_: Exception) {
-                fail("WORKER_UNAVAILABLE", "Cannot start Blender import worker")
+                fail("WORKER_UNAVAILABLE", "Cannot start model conversion worker")
             }
         }
 
@@ -78,18 +81,18 @@ class MainActivity : FlutterActivity() {
                 }
                 Messenger(binder).send(request)
             } catch (_: Exception) {
-                fail("WORKER_CRASH", "Blender import worker disconnected")
+                fail("WORKER_CRASH", "model conversion worker disconnected")
             }
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
-            fail("WORKER_CRASH", "Blender import worker crashed")
+            fail("WORKER_CRASH", "model conversion worker crashed")
         }
         override fun onBindingDied(name: ComponentName) {
-            fail("WORKER_CRASH", "Blender import worker crashed")
+            fail("WORKER_CRASH", "model conversion worker crashed")
         }
         override fun onNullBinding(name: ComponentName) {
-            fail("WORKER_UNAVAILABLE", "Blender import worker refused connection")
+            fail("WORKER_UNAVAILABLE", "model conversion worker refused connection")
         }
 
         fun fail(code: String, message: String) = finish(code, message)
@@ -106,7 +109,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (::modelFiles.isInitialized) modelFiles.receive(intent)
+    }
+
+    @Deprecated("Receives the Storage Access Framework document result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (::modelFiles.isInitialized) modelFiles.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onDestroy() {
+        if (::modelFiles.isInitialized) modelFiles.close()
         activeConversions.toList().forEach { it.fail("CANCELLED", "Activity closed") }
         super.onDestroy()
     }
