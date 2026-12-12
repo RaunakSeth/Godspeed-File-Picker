@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'converted_textures.dart';
 import 'gltf.dart';
 
 const modelExtensions = {
@@ -52,9 +53,14 @@ class ModelAsset {
 }
 
 class ImportResult {
-  const ImportResult(this.asset, {required this.cacheHit});
+  const ImportResult(
+    this.asset, {
+    required this.cacheHit,
+    this.missingTextures = const [],
+  });
   final ModelAsset asset;
   final bool cacheHit;
+  final List<String> missingTextures;
 }
 
 class ModelLibrary {
@@ -67,9 +73,15 @@ class ModelLibrary {
   List<ModelAsset> load() {
     final raw = preferences.getString('pickedModels');
     if (raw == null) return [];
-    return (jsonDecode(raw) as List)
-        .map((entry) => ModelAsset.fromJson(entry as Map<String, dynamic>))
-        .toList();
+    return (jsonDecode(raw) as List).map((entry) {
+      final asset = ModelAsset.fromJson(entry as Map<String, dynamic>);
+      if (p.basename(p.dirname(asset.path)) != 'model-cache') return asset;
+      return ModelAsset(
+        name: asset.name,
+        path: p.join(root.path, 'model-cache', p.basename(asset.path)),
+        sourceFormat: asset.sourceFormat,
+      );
+    }).toList();
   }
 
   Future<void> save(List<ModelAsset> assets) async {
@@ -101,7 +113,7 @@ class ModelLibrary {
     }
 
     final fingerprint = [
-      'assimp-worker-2',
+      'assimp-worker-3',
       primary.name,
       ...await Future.wait(
         (files.keys.toList()..sort()).map(
@@ -122,7 +134,18 @@ class ModelLibrary {
       path: saved.path,
       sourceFormat: extension.isEmpty ? null : extension.substring(1),
     );
-    if (await saved.exists()) return ImportResult(asset, cacheHit: true);
+    final converted = extension != '.glb' && extension != '.gltf';
+    if (await saved.exists()) {
+      final json = converted ? await readGltf(saved) : null;
+      final missing = json?['asset']['extras'];
+      return ImportResult(
+        asset,
+        cacheHit: true,
+        missingTextures: missing is Map
+            ? (missing[missingTextureKey] as List? ?? []).cast<String>()
+            : const [],
+      );
+    }
 
     final stage = await cache.createTemp('import-');
     try {
@@ -136,6 +159,7 @@ class ModelLibrary {
       }
       final source = staged[primary.name]!;
       final output = File(p.join(stage.path, 'model$outputExtension'));
+      List<String> missing = [];
       switch (extension) {
         case '.glb':
           requireEmbeddedResources(await readGltf(source));
@@ -146,10 +170,14 @@ class ModelLibrary {
           await output.writeAsString(jsonEncode(json), flush: true);
         default:
           await convert(source.path, output.path);
-          requireEmbeddedResources(await readGltf(output));
+          missing = await repairConvertedTextures(
+            output,
+            File(p.join(stage.path, 'repaired.glb')),
+            staged,
+          );
       }
       await output.rename(saved.path);
-      return ImportResult(asset, cacheHit: false);
+      return ImportResult(asset, cacheHit: false, missingTextures: missing);
     } finally {
       await stage.delete(recursive: true);
     }

@@ -51,11 +51,12 @@ class _AssetLibraryState extends State<AssetLibrary> {
   String? _loadingError;
   bool _busy = false;
   bool _incomingPending = true;
+  bool get _hasModelFiles => Platform.isAndroid || Platform.isIOS;
 
   @override
   void initState() {
     super.initState();
-    if (Platform.isAndroid) {
+    if (_hasModelFiles) {
       _files.setMethodCallHandler((call) async {
         if (call.method == 'incomingAvailable') {
           _incomingPending = true;
@@ -68,7 +69,7 @@ class _AssetLibraryState extends State<AssetLibrary> {
 
   @override
   void dispose() {
-    if (Platform.isAndroid) _files.setMethodCallHandler(null);
+    if (_hasModelFiles) _files.setMethodCallHandler(null);
     super.dispose();
   }
 
@@ -127,7 +128,7 @@ class _AssetLibraryState extends State<AssetLibrary> {
   }
 
   Future<void> _drainIncoming() async {
-    if (!Platform.isAndroid || !_incomingPending) return;
+    if (!_hasModelFiles || !_incomingPending) return;
     await _run(() async {
       _incomingPending = false;
       final incoming = await _files.invokeListMethod<Map>('takeIncoming') ?? [];
@@ -234,7 +235,9 @@ class _AssetLibraryState extends State<AssetLibrary> {
     );
     if (old != null) await _library!.removeUnreferenced(old, next);
     _message(
-      result.cacheHit
+      result.missingTextures.isNotEmpty
+          ? 'Model imported. Missing textures: ${result.missingTextures.join(', ')}'
+          : result.cacheHit
           ? 'Imported using the saved conversion.'
           : 'Model imported.',
     );
@@ -442,7 +445,7 @@ class _AssetLibraryState extends State<AssetLibrary> {
               value: _AssetAction.replace,
               child: Text('Re-import'),
             ),
-            if (Platform.isAndroid && exists) ...[
+            if (_hasModelFiles && exists) ...[
               const PopupMenuItem(
                 value: _AssetAction.export,
                 child: Text('Export a copy'),

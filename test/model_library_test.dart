@@ -149,6 +149,67 @@ void main() {
     expect(calls, 2);
   });
 
+  test('imports a converted FBX with missing and supplied textures', () async {
+    final fbx = await write('textured.fbx', 'source');
+    final texture = File(p.join(inputs.path, 'normal.JPG'));
+    await texture.writeAsBytes([255, 216, 255, 217]);
+    final input = ModelInput('normal.JPG', texture.path);
+    final store = library(
+      convert: (_, output) => _writeGlb(
+        File(output),
+        extra: {
+          'images': [
+            {'uri': r'textures\missing.jpg'},
+            {'uri': r'C:\textures\normal.jpg'},
+          ],
+          'textures': [
+            {'source': 0},
+            {'source': 1},
+          ],
+          'materials': [
+            {
+              'pbrMetallicRoughness': {
+                'baseColorTexture': {'index': 0},
+              },
+              'normalTexture': {'index': 1},
+            },
+          ],
+          'skins': [
+            {
+              'joints': [0],
+            },
+          ],
+        },
+      ),
+    );
+    final imported = await store.import(fbx, [fbx, input]);
+    final file = File(imported.asset.path);
+    final model = await readGltf(file);
+    requireEmbeddedResources(model);
+    expect(imported.missingTextures, ['missing.jpg']);
+    expect(model['images'], hasLength(1));
+    expect(model['textures'], [
+      {'source': 0},
+    ]);
+    expect(model['materials'][0]['normalTexture'], {'index': 0});
+    expect(model['materials'][0]['pbrMetallicRoughness'], isEmpty);
+    expect(model['skins'], hasLength(1));
+    expect((await file.readAsBytes()).sublist(file.lengthSync() - 4), [
+      0,
+      0,
+      0,
+      0,
+    ]);
+    final cached = await store.import(fbx, [input, fbx]);
+    expect(cached.cacheHit, true);
+    expect(cached.missingTextures, ['missing.jpg']);
+    final untextured = await store.import(fbx, []);
+    final untexturedJson = await readGltf(File(untextured.asset.path));
+    expect(untexturedJson['images'], isNull);
+    expect(untexturedJson['textures'], isNull);
+    expect(untextured.missingTextures, ['missing.jpg', 'normal.jpg']);
+  });
+
   test('gives a file-specific error for a missing glTF companion', () async {
     final model = await write(
       'missing.gltf',
@@ -172,12 +233,17 @@ void main() {
   });
 }
 
-Future<void> _writeGlb(File file, {int declaredBinarySize = 4}) async {
+Future<void> _writeGlb(
+  File file, {
+  int declaredBinarySize = 4,
+  Map<String, dynamic> extra = const {},
+}) async {
   var model = jsonEncode({
     'asset': {'version': '2.0'},
     'buffers': [
       {'byteLength': 4},
     ],
+    ...extra,
   });
   model = model.padRight((model.length + 3) ~/ 4 * 4);
   final header = ByteData(20)

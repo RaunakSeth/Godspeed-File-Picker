@@ -31,6 +31,14 @@ For a side-by-side test installation, build in release mode with the Gradle prop
 
 The packaged, recovered Assimp library is ARM64 and has 4 KB ELF segment alignment. A 16 KB-compatible Assimp build needs to be produced and verified before distributing to Android devices or stores that require 16 KB alignment.
 
+## iOS build
+
+On macOS with Flutter, Xcode, CocoaPods, and CMake, run `tools/build_ios_assimp.sh iphoneos` followed by `flutter build ios --release --no-codesign`. The iOS app uses bundle ID `com.raunakseth.godspeedfilepicker` and targets iOS 15 or later. To build for the simulator, run `tools/build_ios_assimp.sh iphonesimulator` and `flutter build ios --simulator --debug`.
+
+iOS supports importing models from Files, local Assimp conversion, model inspection and animation, and sharing and exporting. Native conversion runs on a background queue on iOS. The GitHub Actions device artifact requires Apple signing before it can be installed on an iPhone. To distribute through TestFlight, select your Apple team for the Runner target in `ios/Runner.xcworkspace`, register the bundle ID in App Store Connect, and archive and upload the signed app with Xcode.
+
+Converted models open when texture files are absent. The import confirmation lists missing texture files. Select the matching images alongside the model and re-import to restore those materials.
+
 ## Regression checks and benchmarks
 
 - The Flutter suite covers saved-library compatibility, glTF dependency embedding, cache reuse and invalidation, GLB structure validation, and conversion failure cleanup.

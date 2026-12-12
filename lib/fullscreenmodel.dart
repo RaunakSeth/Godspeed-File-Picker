@@ -277,7 +277,7 @@ class _FullScreenModelState extends State<FullScreenModel> {
                   return O3D.network(
                     src: snapshot.requireData.$2,
                     alt: widget.name,
-                    ar: true,
+                    ar: Platform.isAndroid,
                     cameraControls: true,
                     animationCrossfadeDuration: 0,
                     exposure: 1,
