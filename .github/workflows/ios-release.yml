@@ -1,0 +1,93 @@
+name: iOS build and simulator
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: iphoneos
+            artifact: godspeed-ios-device-unsigned
+          - sdk: iphonesimulator
+            artifact: godspeed-ios-simulator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.2'
+          cache: true
+      - name: Build Assimp for the target
+        run: tools/build_ios_assimp.sh "${{ matrix.sdk }}"
+      - name: Resolve Flutter packages
+        run: flutter pub get --enforce-lockfile
+      - name: Build the unsigned device app
+        if: matrix.sdk == 'iphoneos'
+        run: flutter build ios --release --no-codesign --no-pub
+      - name: Build the simulator app
+        if: matrix.sdk == 'iphonesimulator'
+        run: flutter build ios --simulator --debug --no-pub
+      - name: Package the build
+        run: |
+          sdk="${{ matrix.sdk }}"
+          app="build/ios/$sdk/Runner.app"
+          test -x "$app/Runner"
+          mkdir -p evidence
+          cp "ios/Flutter/Native/$sdk/ASSIMP-LICENSE.txt" evidence/
+          ditto -c -k --sequesterRsrc --keepParent "$app" "evidence/${{ matrix.artifact }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: evidence/
+      - name: Launch on the iOS simulator
+        if: matrix.sdk == 'iphonesimulator'
+        timeout-minutes: 5
+        run: |
+          device=$(xcrun simctl list devices booted -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next((entry["udid"] for key, entries in devices.items()
+              for entry in entries if "iOS" in key), ""))
+          ')
+          if [ -z "$device" ]; then
+            device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(entry["udid"] for key, entries in reversed(list(devices.items()))
+              for entry in entries if "iOS" in key and entry["name"].startswith("iPhone")))
+          ')
+            xcrun simctl boot "$device"
+          fi
+          python3 - "$device" <<'PYCODE'
+          import subprocess
+          import sys
+          import time
+
+          def simctl(*args):
+              command = ["xcrun", "simctl", args[0], sys.argv[1], *args[1:]]
+              for _ in range(12):
+                  try:
+                      if subprocess.run(command, timeout=15).returncode == 0:
+                          return
+                  except subprocess.TimeoutExpired:
+                      pass
+                  time.sleep(5)
+              raise SystemExit(f"Simulator did not complete {args[0]}")
+
+          simctl("install", "build/ios/iphonesimulator/Runner.app")
+          simctl("launch", "com.raunakseth.godspeedfilepicker")
+          time.sleep(3)
+          simctl("io", "screenshot", "ios-startup.png")
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        if: matrix.sdk == 'iphonesimulator'
+        with:
+          name: godspeed-ios-simulator-startup
+          path: ios-startup.png

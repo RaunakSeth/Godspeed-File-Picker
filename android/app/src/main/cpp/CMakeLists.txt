@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(godspeed_blend LANGUAGES CXX)
+add_library(godspeed_blend SHARED blender_worker.cpp)
+target_compile_features(godspeed_blend PRIVATE cxx_std_17)
+target_link_libraries(godspeed_blend PRIVATE dl)

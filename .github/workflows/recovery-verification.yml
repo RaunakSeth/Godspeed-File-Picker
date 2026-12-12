@@ -1,0 +1,81 @@
+name: Build Godspeed safe Blender import
+on:
+  push:
+    branches: [recovery/blender-crash-isolation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install original-generation Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.32.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Check and bootstrap
+        run: |
+          flutter --version
+          python3 tools/bootstrap_android.py
+          python3 - <<'PY'
+          import pathlib
+          lines=pathlib.Path('recovery/observed-package-versions.txt').read_text().splitlines()
+          pathlib.Path('pubspec_overrides.yaml').write_text('dependency_overrides:\n' + ''.join('  '+x.rsplit('-',1)[0]+': '+repr(x.rsplit('-',1)[1])+'\n' for x in lines))
+          PY
+          flutter pub get
+      - name: Compile Dart and Flutter assets independently
+        run: flutter build bundle --debug --target-platform android-arm64
+      - name: Prefer Maven Central official mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.gradle <<'EOF'
+          def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          gradle.beforeSettings { settings ->
+              settings.pluginManagement.repositories.maven { url = uri(centralMirror) }
+              settings.pluginManagement.repositories.gradlePluginPortal()
+              settings.pluginManagement.repositories.google()
+              settings.dependencyResolutionManagement.repositories.maven { url = uri(centralMirror) }
+          }
+          gradle.beforeProject { p ->
+              p.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+                  if (repo.url.toString().contains('repo.maven.apache.org')) repo.url = uri(centralMirror)
+              }
+              p.buildscript.repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+                  if (repo.url.toString().contains('repo.maven.apache.org')) repo.url = uri(centralMirror)
+              }
+          }
+          EOF
+      - name: Build ARM64 debug APK
+        run: |
+          flutter build apk --debug --target-platform android-arm64
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk
+      - name: Check native Assimp and app source
+        run: |
+          python3 - <<'PY'
+          import hashlib, zipfile, pathlib
+          p=pathlib.Path('build/app/outputs/flutter-apk/app-debug.apk')
+          with zipfile.ZipFile(p) as z:
+              native=z.read('lib/arm64-v8a/libassimp.so')
+              assert 'lib/arm64-v8a/libgodspeed_blend.so' in z.namelist(), 'Blender worker missing'
+              original=pathlib.Path('android/app/src/main/jniLibs/arm64-v8a/libassimp.so').read_bytes()
+              assert native==original, 'Native Assimp library differs'
+              assert hashlib.sha256(native).hexdigest() == '6be8754b388a33489796d8a8c54fa1927af3a51e6775303c0ff8e1d07401b630'
+              engine=z.read('lib/arm64-v8a/libflutter.so')
+              assert b'109150893958777c8f2215f6cfd3e89e984e8dea' in engine, 'Engine differs from original'
+              print('Native Assimp SHA-256:', hashlib.sha256(native).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godspeed-safe-import-arm64-debug
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            pubspec.lock
+            build/flutter_assets/kernel_blob.bin
+            pubspec_overrides.yaml
+          retention-days: 7
