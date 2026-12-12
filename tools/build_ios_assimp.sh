@@ -4,7 +4,7 @@ set -euo pipefail
 sdk=${1:-iphoneos}
 case "$sdk" in
   iphoneos) arch=arm64 ;;
-  iphonesimulator) arch=${IOS_SIMULATOR_ARCH:-$(uname -m)} ;;
+  iphonesimulator) arch=${IOS_SIMULATOR_ARCHS:-arm64;x86_64} ;;
   *) echo "Use iphoneos or iphonesimulator." >&2; exit 1 ;;
 esac
 
