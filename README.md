@@ -27,6 +27,8 @@ python3 tools/verify_release.py build/app/outputs/flutter-apk/app-release.apk
 
 The release uses the Phase 0 safe-import package ID `com.example.manas3dmodelapp.blendfix`. An upgrade over an existing installation requires the key used to sign that installation. Omit `android/key.properties` for an unsigned verification build. To sign with your release keystore, create that local file with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Use an absolute keystore path or a path relative to `android/`. Keep the keystore and properties outside source control.
 
+For a side-by-side test installation, build in release mode with the Gradle property `godspeedTestInstall` set to `true`. In a POSIX shell, run `ORG_GRADLE_PROJECT_godspeedTestInstall=true flutter build apk --release --target-platform android-arm64 --no-pub`. The test package uses the `.test` suffix and must be signed with a test key.
+
 The packaged, recovered Assimp library is ARM64 and has 4 KB ELF segment alignment. A 16 KB-compatible Assimp build needs to be produced and verified before distributing to Android devices or stores that require 16 KB alignment.
 
 ## Regression checks and benchmarks

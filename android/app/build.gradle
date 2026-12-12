@@ -3,6 +3,7 @@ plugins {
     id "org.jetbrains.kotlin.android"
     id "dev.flutter.flutter-gradle-plugin"
 }
+def testInstall = providers.gradleProperty("godspeedTestInstall").orNull == "true"
 def releaseProperties = new Properties()
 def releasePropertiesFile = rootProject.file("key.properties")
 if (releasePropertiesFile.exists()) {
@@ -21,6 +22,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     defaultConfig {
         applicationId "com.example.manas3dmodelapp.blendfix"
+        manifestPlaceholders.godspeedAppName = testInstall ? "Godspeed File Picker Test" : "Godspeed File Picker"
         minSdk 21
         targetSdk 35
         versionCode flutter.versionCode
@@ -42,7 +44,9 @@ android {
     }
     buildTypes {
         release {
-            if (releasePropertiesFile.exists()) {
+            if (testInstall) {
+                applicationIdSuffix ".test"
+            } else if (releasePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
         }
